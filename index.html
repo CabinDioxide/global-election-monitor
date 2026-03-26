@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Election Monitoring Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+            padding: 0 20px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .lang-toggle {
+            background: #334155;
+            border: none;
+            color: #e2e8f0;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .lang-toggle:hover {
+            background: #475569;
+        }
+
+        .lang-toggle.active {
+            background: #3b82f6;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            gap: 0;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: #1e293b;
+            border-right: 1px solid #334155;
+            overflow-y: auto;
+            padding: 20px 0;
+            transition: width 0.3s ease, padding 0.3s ease;
+            z-index: 50;
+            flex-shrink: 0;
+        }
+
+        /* sidebar.hidden removed — using .collapsed instead */
+
+        .sidebar-section {
+            padding: 0 15px;
+            margin-bottom: 20px;
+        }
+
+        .sidebar-section h3 {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .country-list {
+            list-style: none;
+        }
+
+        .country-item {
+            padding: 10px 12px;
+            margin-bottom: 6px;
+            background: #0f172a;
+            border-left: 3px solid #334155;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .country-item:hover {
+            background: #334155;
+            border-left-color: #3b82f6;
+        }
+
+        .country-item.active {
+            background: #334155;
+            border-left-color: #3b82f6;
+            font-weight: 600;
+        }
+
+        .country-flag {
+            font-size: 18px;
+            min-width: 24px;
+        }
+
+        .country-info {
+            flex: 1;
+        }
+
+        .country-name {
+            display: block;
+            font-weight: 500;
+        }
+
+        .country-date {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .detail-panel {
+            width: 340px;
+            background: #1e293b;
+            border-left: 1px solid #334155;
+            overflow-y: auto;
+            padding: 20px;
+            flex-shrink: 0;
+            display: none;
+            transition: width 0.3s ease, padding 0.3s ease;
+        }
+
+        .detail-panel.visible {
+            display: block;
+        }
+
+        .detail-panel h2 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detail-section {
+            margin-bottom: 20px;
+        }
+
+        .detail-section h3 {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        .result-item {
+            padding: 10px;
+            background: #0f172a;
+            border-left: 3px solid #334155;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .result-party {
+            font-weight: 600;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .color-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .result-stats {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        .back-button {
+            background: #334155;
+            border: none;
+            color: #e2e8f0;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-bottom: 15px;
+            transition: all 0.2s;
+            width: 100%;
+            text-align: left;
+        }
+
+        .back-button:hover {
+            background: #475569;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 12px;
+            max-width: 220px;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 2px;
+            border: 1px solid #475569;
+        }
+
+        .view-toggle {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            gap: 0;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+        }
+
+        .view-toggle button {
+            padding: 10px 20px;
+            border: none;
+            background: rgba(15, 23, 42, 0.95);
+            color: #cbd5e1;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid #475569;
+        }
+
+        .view-toggle button:hover {
+            background: rgba(30, 41, 59, 0.95);
+            color: #e2e8f0;
+        }
+
+        .view-toggle button.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+
+        .tooltip-content {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid #475569;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #e2e8f0;
+        }
+
+        .tooltip-region {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .tooltip-stats {
+            color: #94a3b8;
+            font-size: 11px;
+        }
+
+        .panel-toggle {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 56px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        .panel-toggle:hover { background: #334155; color: #fff; }
+        .panel-toggle.left { left: 0; border-radius: 0 8px 8px 0; border-left: none; }
+        .panel-toggle.right { right: 0; border-radius: 8px 0 0 8px; border-right: none; }
+
+        .sidebar.collapsed {
+            width: 0;
+            min-width: 0;
+            padding: 0;
+            overflow: hidden;
+            border: none;
+            transition: width 0.3s ease, padding 0.3s ease;
+        }
+
+        .detail-panel.collapsed {
+            width: 0;
+            min-width: 0;
+            padding: 0;
+            overflow: hidden;
+            border: none;
+            display: block;
+            transition: width 0.3s ease, padding 0.3s ease;
+        }
+
+        .trend-arrow-icon {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .leaflet-container {
+            background: #0f172a;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            border-radius: 6px;
+        }
+
+        .leaflet-popup-content {
+            margin: 0;
+            font-size: 13px;
+        }
+
+        .leaflet-popup-tip {
+            background-color: #1e293b;
+        }
+
+        @media (max-width: 1024px) {
+            .sidebar {
+                position: absolute;
+                height: 100%;
+                z-index: 45;
+                box-shadow: 2px 0 10px rgba(0, 0, 0, 0.3);
+            }
+
+            .detail-panel {
+                position: absolute;
+                right: 0;
+                height: 100%;
+                z-index: 40;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 240px;
+            }
+
+            .detail-panel {
+                width: 100%;
+            }
+
+            .header h1 {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span id="header-text">🌍 Global Election Monitoring</span>
+            </h1>
+            <div class="header-controls">
+                <button class="lang-toggle active" id="lang-en" data-lang="en">EN</button>
+                <button class="lang-toggle" id="lang-zh" data-lang="zh">中文</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="sidebar" id="sidebar">
+                <div class="sidebar-section">
+                    <h3 id="countries-title">Monitored Countries</h3>
+                    <ul class="country-list" id="country-list"></ul>
+                </div>
+            </div>
+
+            <div class="map-container">
+                <button class="panel-toggle left" id="sidebar-toggle" onclick="toggleSidebar()">◀</button>
+                <button class="panel-toggle right" id="detail-toggle" onclick="toggleDetail()" style="display:none;">▶</button>
+                <div id="map"></div>
+                <div class="legend" id="legend" style="display: none;"></div>
+                <div class="view-toggle" id="view-toggle" style="display: none;">
+                    <button id="view-elections" class="active" data-view="elections"></button>
+                    <button id="view-polls" data-view="polls"></button>
+                </div>
+            </div>
+
+            <div class="detail-panel" id="detail-panel">
+                <button class="back-button" id="back-btn"></button>
+                <div id="detail-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // ============================================================================
+        // CONFIGURATION & DATA
+        // ============================================================================
+
+        const LANGUAGE = {
+            en: {
+                headerText: '🌍 Global Election Monitoring',
+                countriesTitle: 'Monitored Countries',
+                backButtonText: '← Back to Global View',
+                countries: {
+                    US: { name: 'United States', date: '2024-11-05', election: 'Presidential' },
+                    Germany: { name: 'Germany', date: '2025-02-23', election: 'Federal' },
+                    France: { name: 'France', date: '2024-06-30', election: 'Legislative' },
+                    Japan: { name: 'Japan', date: '2026-10-01', election: 'House of Councillors' },
+                    Italy: { name: 'Italy', date: '2022-09-25', election: 'Parliamentary' },
+                    Spain: { name: 'Spain', date: '2023-07-23', election: 'Parliamentary' },
+                    Taiwan: { name: 'Taiwan', date: '2024-01-13', election: 'Presidential' },
+                    UK: { name: 'United Kingdom', date: '2024-07-04', election: 'General' }
+                },
+                electionSystems: {
+                    US: 'Electoral College (Winner-take-all by state)',
+                    Germany: 'Mixed Member Proportional (Bundesland results)',
+                    France: 'Two-round Majoritarian (First round results)',
+                    Japan: 'Bicameral Parliament (House of Councillors)',
+                    Italy: 'Mixed Proportional System',
+                    Spain: 'Proportional with regional districts',
+                    Taiwan: 'Presidential and Proportional (Presidential)',
+                    UK: 'First Past the Post'
+                },
+                winnerText: 'Leading Party',
+                turnoutText: 'Turnout',
+                regionText: 'Region',
+                votePctText: 'Vote %',
+                electionInfoTitle: 'Election Info',
+                topWinnersTitle: 'Top Winners by Region',
+                electionResultsText: 'Election Results',
+                latestPollsText: 'Latest Polls'
+            },
+            zh: {
+                headerText: '🌍 全球大选监测',
+                countriesTitle: '监测国家',
+                backButtonText: '← 返回全球视图',
+                countries: {
+                    US: { name: '美国', date: '2024-11-05', election: '总统选举' },
+                    Germany: { name: '德国', date: '2025-02-23', election: '联邦选举' },
+                    France: { name: '法国', date: '2024-06-30', election: '国民议会选举' },
+                    Japan: { name: '日本', date: '2026-10-01', election: '参议院选举' },
+                    Italy: { name: '意大利', date: '2022-09-25', election: '议会选举' },
+                    Spain: { name: '西班牙', date: '2023-07-23', election: '议会选举' },
+                    Taiwan: { name: '台湾', date: '2024-01-13', election: '总统选举' },
+                    UK: { name: '英国', date: '2024-07-04', election: '议会选举' }
+                },
+                electionSystems: {
+                    US: '选举人团（各州赢者通吃）',
+                    Germany: '混合制成员比例制（州级结果）',
+                    France: '两轮多数制（第一轮结果）',
+                    Japan: '两院制议会（参议院）',
+                    Italy: '混合比例制',
+                    Spain: '区域比例制',
+                    Taiwan: '总统和比例代表制（总统）',
+                    UK: '单数制'
+                },
+                winnerText: '领先政党',
+                turnoutText: '投票率',
+                regionText: '地区',
+                votePctText: '得票率',
+                electionInfoTitle: '选举信息',
+                topWinnersTitle: '地区顶级赢家',
+                electionResultsText: '选举结果',
+                latestPollsText: '最新民调'
+            }
+        };
+
+        let currentLang = 'en';
+
+        const COUNTRIES_CONFIG = {
+            US: {
+                flag: '🇺🇸',
+                code: 'US',
+                bounds: [[24.5, -125], [49.5, -66.5]],
+                center: [37.5, -95.7],
+                zoom: 4,
+                geojsonUrl: 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json',
+                nameProperty: 'properties.name'
+            },
+            Germany: {
+                flag: '🇩🇪',
+                code: 'Germany',
+                bounds: [[47.3, 5.9], [55.1, 15.0]],
+                center: [51.1657, 10.4515],
+                zoom: 6,
+                geojsonUrl: 'https://raw.githubusercontent.com/isellsoap/deutschlandGeoJSON/main/2_bundeslaender/1_sehr_hoch.geo.json',
+                nameProperty: 'properties.name'
+            },
+            France: {
+                flag: '🇫🇷',
+                code: 'France',
+                bounds: [[41.3, -5.5], [51.1, 8.5]],
+                center: [46.2276, 2.2137],
+                zoom: 5,
+                geojsonUrl: 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/regions.geojson',
+                nameProperty: 'properties.nom'
+            },
+            Japan: {
+                flag: '🇯🇵',
+                code: 'Japan',
+                bounds: [[30.4, 130.4], [45.6, 145.9]],
+                center: [36.2048, 138.2529],
+                zoom: 5,
+                geojsonUrl: 'https://raw.githubusercontent.com/dataofjapan/land/master/japan.geojson',
+                nameProperty: 'properties.nam_ja'
+            },
+            Italy: {
+                flag: '🇮🇹',
+                code: 'Italy',
+                bounds: [[35.5, 6.6], [47.1, 18.8]],
+                center: [41.8719, 12.5674],
+                zoom: 5,
+                geojsonUrl: 'https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/limits_IT_regions.geojson',
+                nameProperty: 'properties.reg_name'
+            },
+            Spain: {
+                flag: '🇪🇸',
+                code: 'Spain',
+                bounds: [[35.9, -9.3], [43.8, 4.3]],
+                center: [40.4637, -3.7492],
+                zoom: 5,
+                geojsonUrl: 'https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/spain-communities.geojson',
+                nameProperty: 'properties.name'
+            },
+            Taiwan: {
+                flag: '🇹🇼',
+                code: 'Taiwan',
+                bounds: [[21.9, 120.1], [25.3, 122.0]],
+                center: [23.6978, 120.9605],
+                zoom: 8,
+                geojsonUrl: 'https://raw.githubusercontent.com/g0v/twgeojson/master/json/twCounty2010.geo.json',
+                nameProperty: 'properties.COUNTYNAME'
+            },
+            UK: {
+                flag: '🇬🇧',
+                code: 'UK',
+                bounds: [[50.0, -8.0], [59.5, 2.0]],
+                center: [54.5973, -3.4360],
+                zoom: 5,
+                geojsonUrl: null,
+                regions: ['England', 'Scotland', 'Wales', 'Northern Ireland']
+            }
+        };
+
+        // ============================================================================
+        // ELECTION RESULTS DATA
+        // ============================================================================
+
+        const ELECTION_DATA = {
+            US: {
+                regions: {
+                    'Alabama': { winner: 'R', pct: 66.5, turnout: 59 },
+                    'Alaska': { winner: 'R', pct: 53.2, turnout: 61 },
+                    'Arizona': { winner: 'R', pct: 52.8, turnout: 76 },
+                    'Arkansas': { winner: 'R', pct: 66.3, turnout: 58 },
+                    'California': { winner: 'D', pct: 55.3, turnout: 69 },
+                    'Colorado': { winner: 'D', pct: 53.0, turnout: 79 },
+                    'Connecticut': { winner: 'D', pct: 56.4, turnout: 67 },
+                    'Delaware': { winner: 'D', pct: 55.8, turnout: 66 },
+                    'Florida': { winner: 'R', pct: 56.5, turnout: 75 },
+                    'Georgia': { winner: 'R', pct: 52.5, turnout: 72 },
+                    'Hawaii': { winner: 'D', pct: 62.3, turnout: 60 },
+                    'Idaho': { winner: 'R', pct: 60.2, turnout: 68 },
+                    'Illinois': { winner: 'D', pct: 54.1, turnout: 65 },
+                    'Indiana': { winner: 'R', pct: 59.7, turnout: 61 },
+                    'Iowa': { winner: 'R', pct: 56.0, turnout: 71 },
+                    'Kansas': { winner: 'R', pct: 60.5, turnout: 59 },
+                    'Kentucky': { winner: 'R', pct: 65.2, turnout: 56 },
+                    'Louisiana': { winner: 'R', pct: 62.1, turnout: 61 },
+                    'Maine': { winner: 'D', pct: 51.7, turnout: 70 },
+                    'Maryland': { winner: 'D', pct: 66.7, turnout: 73 },
+                    'Massachusetts': { winner: 'D', pct: 60.4, turnout: 71 },
+                    'Michigan': { winner: 'R', pct: 50.8, turnout: 75 },
+                    'Minnesota': { winner: 'D', pct: 53.5, turnout: 80 },
+                    'Mississippi': { winner: 'R', pct: 58.2, turnout: 56 },
+                    'Missouri': { winner: 'R', pct: 58.4, turnout: 63 },
+                    'Montana': { winner: 'R', pct: 56.8, turnout: 75 },
+                    'Nebraska': { winner: 'R', pct: 55.7, turnout: 66 },
+                    'Nevada': { winner: 'R', pct: 50.5, turnout: 78 },
+                    'New Hampshire': { winner: 'D', pct: 51.2, turnout: 73 },
+                    'New Jersey': { winner: 'D', pct: 54.8, turnout: 70 },
+                    'New Mexico': { winner: 'D', pct: 52.1, turnout: 71 },
+                    'New York': { winner: 'D', pct: 58.9, turnout: 68 },
+                    'North Carolina': { winner: 'R', pct: 51.3, turnout: 74 },
+                    'North Dakota': { winner: 'R', pct: 56.1, turnout: 64 },
+                    'Ohio': { winner: 'R', pct: 53.8, turnout: 71 },
+                    'Oklahoma': { winner: 'R', pct: 65.8, turnout: 57 },
+                    'Oregon': { winner: 'D', pct: 54.8, turnout: 75 },
+                    'Pennsylvania': { winner: 'R', pct: 50.9, turnout: 76 },
+                    'Rhode Island': { winner: 'D', pct: 60.3, turnout: 65 },
+                    'South Carolina': { winner: 'R', pct: 57.1, turnout: 66 },
+                    'South Dakota': { winner: 'R', pct: 56.8, turnout: 68 },
+                    'Tennessee': { winner: 'R', pct: 60.8, turnout: 61 },
+                    'Texas': { winner: 'R', pct: 52.6, turnout: 71 },
+                    'Utah': { winner: 'R', pct: 55.8, turnout: 62 },
+                    'Vermont': { winner: 'D', pct: 67.9, turnout: 67 },
+                    'Virginia': { winner: 'D', pct: 52.3, turnout: 75 },
+                    'Washington': { winner: 'D', pct: 56.2, turnout: 74 },
+                    'West Virginia': { winner: 'R', pct: 68.7, turnout: 55 },
+                    'Wisconsin': { winner: 'R', pct: 51.6, turnout: 76 },
+                    'Wyoming': { winner: 'R', pct: 64.1, turnout: 59 }
+                },
+                partyColors: {
+                    'R': '#ef4444',
+                    'D': '#3b82f6'
+                },
+                partyNames: {
+                    'R': 'Republican',
+                    'D': 'Democratic'
+                }
+            },
+            Germany: {
+                regions: {
+                    'Baden-Württemberg': { winner: 'CDU/CSU', pct: 38.5 },
+                    'Bayern': { winner: 'CDU/CSU', pct: 41.2 },
+                    'Berlin': { winner: 'Grüne', pct: 28.1 },
+                    'Brandenburg': { winner: 'AfD', pct: 28.4 },
+                    'Bremen': { winner: 'SPD', pct: 34.1 },
+                    'Hamburg': { winner: 'SPD', pct: 32.9 },
+                    'Hessen': { winner: 'CDU/CSU', pct: 32.6 },
+                    'Mecklenburg-Vorpommern': { winner: 'AfD', pct: 25.3 },
+                    'Niedersachsen': { winner: 'CDU/CSU', pct: 34.1 },
+                    'Nordrhein-Westfalen': { winner: 'CDU/CSU', pct: 35.8 },
+                    'Rheinland-Pfalz': { winner: 'CDU/CSU', pct: 32.8 },
+                    'Saarland': { winner: 'CDU/CSU', pct: 31.4 },
+                    'Sachsen': { winner: 'AfD', pct: 29.1 },
+                    'Sachsen-Anhalt': { winner: 'AfD', pct: 25.8 },
+                    'Schleswig-Holstein': { winner: 'CDU/CSU', pct: 33.5 },
+                    'Thüringen': { winner: 'AfD', pct: 28.6 }
+                },
+                partyColors: {
+                    'CDU/CSU': '#2d2d2d',
+                    'SPD': '#EB001B',
+                    'Grüne': '#64BE42',
+                    'AfD': '#1e3a5f',
+                    'FDP': '#FFD600',
+                    'Die Linke': '#EC008C'
+                },
+                partyNames: {
+                    'CDU/CSU': 'CDU/CSU',
+                    'SPD': 'SPD',
+                    'Grüne': 'Grüne',
+                    'AfD': 'AfD',
+                    'FDP': 'FDP',
+                    'Die Linke': 'Die Linke'
+                }
+            },
+            France: {
+                regions: {
+                    'Île-de-France': { winner: 'NFP', pct: 35.2 },
+                    'Provence-Alpes-Côte d\'Azur': { winner: 'RN', pct: 38.1 },
+                    'Auvergne-Rhône-Alpes': { winner: 'Ensemble', pct: 33.4 },
+                    'Nouvelle-Aquitaine': { winner: 'NFP', pct: 32.5 },
+                    'Occitanie': { winner: 'RN', pct: 36.8 },
+                    'Hauts-de-France': { winner: 'RN', pct: 39.2 },
+                    'Pays de la Loire': { winner: 'Ensemble', pct: 34.1 },
+                    'Bretagne': { winner: 'NFP', pct: 33.8 },
+                    'Normandie': { winner: 'Ensemble', pct: 32.9 },
+                    'Bourgogne-Franche-Comté': { winner: 'RN', pct: 37.5 },
+                    'Centre-Val de Loire': { winner: 'RN', pct: 36.4 },
+                    'Grand Est': { winner: 'RN', pct: 40.1 },
+                    'Corse': { winner: 'RN', pct: 35.7 }
+                },
+                partyColors: {
+                    'RN': '#1e3a5f',
+                    'NFP': '#ef4444',
+                    'Ensemble': '#f97316'
+                },
+                partyNames: {
+                    'RN': 'Rassemblement National',
+                    'NFP': 'Nouvelle Front Populaire',
+                    'Ensemble': 'Ensemble'
+                }
+            },
+            Japan: {
+                regions: {
+                    '北海道': { winner: 'LDP', pct: 42.1 },
+                    '青森県': { winner: 'LDP', pct: 44.3 },
+                    '岩手県': { winner: 'LDP', pct: 41.8 },
+                    '宮城県': { winner: 'LDP', pct: 43.2 },
+                    '秋田県': { winner: 'LDP', pct: 45.1 },
+                    '山形県': { winner: 'LDP', pct: 43.7 },
+                    '福島県': { winner: 'LDP', pct: 40.9 },
+                    '茨城県': { winner: 'LDP', pct: 42.5 },
+                    '栃木県': { winner: 'LDP', pct: 43.1 },
+                    '群馬県': { winner: 'LDP', pct: 42.8 },
+                    '埼玉県': { winner: 'LDP', pct: 41.6 },
+                    '千葉県': { winner: 'LDP', pct: 40.8 },
+                    '東京都': { winner: 'LDP', pct: 38.4 },
+                    '神奈川県': { winner: 'LDP', pct: 39.2 },
+                    '富山県': { winner: 'LDP', pct: 44.5 },
+                    '石川県': { winner: 'LDP', pct: 43.9 },
+                    '福井県': { winner: 'LDP', pct: 46.2 },
+                    '山梨県': { winner: 'LDP', pct: 42.1 },
+                    '長野県': { winner: 'LDP', pct: 41.5 },
+                    '岐阜県': { winner: 'LDP', pct: 42.9 },
+                    '静岡県': { winner: 'LDP', pct: 41.7 },
+                    '愛知県': { winner: 'LDP', pct: 40.3 },
+                    '三重県': { winner: 'LDP', pct: 42.4 },
+                    '滋賀県': { winner: 'LDP', pct: 41.1 },
+                    '京都府': { winner: 'LDP', pct: 38.9 },
+                    '大阪府': { winner: 'Ishin', pct: 41.3 },
+                    '兵庫県': { winner: 'LDP', pct: 40.6 },
+                    '奈良県': { winner: 'LDP', pct: 42.3 },
+                    '和歌山県': { winner: 'LDP', pct: 43.8 },
+                    '鳥取県': { winner: 'LDP', pct: 44.1 },
+                    '島根県': { winner: 'LDP', pct: 43.5 },
+                    '岡山県': { winner: 'LDP', pct: 42.7 },
+                    '広島県': { winner: 'LDP', pct: 40.9 },
+                    '山口県': { winner: 'LDP', pct: 43.2 },
+                    '徳島県': { winner: 'LDP', pct: 45.3 },
+                    '香川県': { winner: 'LDP', pct: 43.6 },
+                    '愛媛県': { winner: 'LDP', pct: 42.8 },
+                    '高知県': { winner: 'LDP', pct: 39.4 },
+                    '福岡県': { winner: 'LDP', pct: 41.2 },
+                    '佐賀県': { winner: 'LDP', pct: 42.9 },
+                    '長崎県': { winner: 'LDP', pct: 40.1 },
+                    '熊本県': { winner: 'LDP', pct: 41.8 },
+                    '大分県': { winner: 'LDP', pct: 42.6 },
+                    '宮崎県': { winner: 'LDP', pct: 43.4 },
+                    '鹿児島県': { winner: 'LDP', pct: 42.2 },
+                    '沖縄県': { winner: 'LDP', pct: 37.1 }
+                },
+                partyColors: {
+                    'LDP': '#22c55e',
+                    'Ishin': '#eab308'
+                },
+                partyNames: {
+                    'LDP': 'LDP',
+                    'Ishin': 'Ishin'
+                }
+            },
+            Italy: {
+                regions: {
+                    'Piedmont': { winner: 'Centre-right', pct: 44.2 },
+                    'Aosta Valley': { winner: 'Centre-right', pct: 39.8 },
+                    'Lombardy': { winner: 'Centre-right', pct: 47.1 },
+                    'Trentino-Alto Adige': { winner: 'Centre-right', pct: 42.3 },
+                    'Veneto': { winner: 'Centre-right', pct: 48.5 },
+                    'Friuli-Venezia Giulia': { winner: 'Centre-right', pct: 43.6 },
+                    'Liguria': { winner: 'Centre-right', pct: 41.2 },
+                    'Emilia-Romagna': { winner: 'PD', pct: 38.9 },
+                    'Tuscany': { winner: 'PD', pct: 36.5 },
+                    'Umbria': { winner: 'Centre-right', pct: 40.1 },
+                    'Marche': { winner: 'Centre-right', pct: 41.8 },
+                    'Lazio': { winner: 'Centre-right', pct: 42.7 },
+                    'Abruzzo': { winner: 'Centre-right', pct: 39.4 },
+                    'Molise': { winner: 'Centre-right', pct: 38.2 },
+                    'Campania': { winner: 'M5S', pct: 32.1 },
+                    'Puglia': { winner: 'M5S', pct: 29.8 },
+                    'Basilicata': { winner: 'Centre-right', pct: 40.3 },
+                    'Calabria': { winner: 'M5S', pct: 31.5 },
+                    'Sicily': { winner: 'M5S', pct: 33.4 },
+                    'Sardinia': { winner: 'M5S', pct: 30.6 }
+                },
+                partyColors: {
+                    'Centre-right': '#3b82f6',
+                    'M5S': '#eab308',
+                    'PD': '#ef4444'
+                },
+                partyNames: {
+                    'Centre-right': 'Centre-right',
+                    'M5S': 'M5S',
+                    'PD': 'PD'
+                }
+            },
+            Spain: {
+                regions: {
+                    'Andalucía': { winner: 'PP', pct: 43.2 },
+                    'Aragón': { winner: 'PP', pct: 38.1 },
+                    'Asturias': { winner: 'PP', pct: 35.6 },
+                    'Baleares': { winner: 'PP', pct: 36.9 },
+                    'Basque Country': { winner: 'EH Bildu', pct: 25.3 },
+                    'Canarias': { winner: 'PSOE', pct: 31.8 },
+                    'Cantabria': { winner: 'PP', pct: 34.2 },
+                    'Castilla y León': { winner: 'PP', pct: 45.1 },
+                    'Castilla-La Mancha': { winner: 'PSOE', pct: 39.6 },
+                    'Catalonia': { winner: 'PSOE', pct: 28.4 },
+                    'Extremadura': { winner: 'PSOE', pct: 44.3 },
+                    'Galicia': { winner: 'PP', pct: 42.8 },
+                    'La Rioja': { winner: 'PP', pct: 37.5 },
+                    'Madrid': { winner: 'PP', pct: 44.6 },
+                    'Murcia': { winner: 'PP', pct: 40.2 },
+                    'Navarre': { winner: 'PSOE', pct: 32.1 },
+                    'Valencia': { winner: 'PP', pct: 38.9 }
+                },
+                partyColors: {
+                    'PP': '#3b82f6',
+                    'PSOE': '#ef4444',
+                    'EH Bildu': '#eab308'
+                },
+                partyNames: {
+                    'PP': 'PP',
+                    'PSOE': 'PSOE',
+                    'EH Bildu': 'EH Bildu'
+                }
+            },
+            Taiwan: {
+                regions: {
+                    'Taipei': { winner: 'DPP', pct: 52.3 },
+                    'New Taipei': { winner: 'KMT', pct: 48.1 },
+                    'Taoyuan': { winner: 'KMT', pct: 46.8 },
+                    'Taichung': { winner: 'KMT', pct: 47.5 },
+                    'Tainan': { winner: 'DPP', pct: 51.2 },
+                    'Kaohsiung': { winner: 'DPP', pct: 49.8 },
+                    'Hsinchu': { winner: 'KMT', pct: 45.3 },
+                    'Hsinchu City': { winner: 'DPP', pct: 46.1 },
+                    'Miaoli': { winner: 'KMT', pct: 48.9 },
+                    'Nantou': { winner: 'KMT', pct: 47.4 },
+                    'Changhua': { winner: 'KMT', pct: 46.2 },
+                    'Yunlin': { winner: 'KMT', pct: 47.1 },
+                    'Chiayi': { winner: 'KMT', pct: 46.8 },
+                    'Chiayi City': { winner: 'DPP', pct: 50.5 },
+                    'Keelung': { winner: 'DPP', pct: 48.3 },
+                    'Yilan': { winner: 'KMT', pct: 47.6 },
+                    'Hualien': { winner: 'KMT', pct: 45.8 },
+                    'Taitung': { winner: 'KMT', pct: 44.2 },
+                    'Penghu': { winner: 'KMT', pct: 46.7 },
+                    'Kinmen': { winner: 'KMT', pct: 59.3 },
+                    'Pingtung': { winner: 'DPP', pct: 48.7 },
+                    'Lienchiang': { winner: 'KMT', pct: 61.5 }
+                },
+                partyColors: {
+                    'DPP': '#22c55e',
+                    'KMT': '#3b82f6',
+                    'TPP': '#f97316'
+                },
+                partyNames: {
+                    'DPP': 'DPP',
+                    'KMT': 'KMT',
+                    'TPP': 'TPP'
+                }
+            },
+            UK: {
+                regions: {
+                    'England': { winner: 'Conservative', pct: 42.1, turnout: 65 },
+                    'Scotland': { winner: 'SNP', pct: 39.4, turnout: 68 },
+                    'Wales': { winner: 'Labour', pct: 38.8, turnout: 62 },
+                    'Northern Ireland': { winner: 'DUP', pct: 33.2, turnout: 63 }
+                },
+                partyColors: {
+                    'Conservative': '#3b82f6',
+                    'Labour': '#ef4444',
+                    'SNP': '#eab308',
+                    'DUP': '#22c55e'
+                },
+                partyNames: {
+                    'Conservative': 'Conservative',
+                    'Labour': 'Labour',
+                    'SNP': 'SNP',
+                    'DUP': 'DUP'
+                }
+            }
+        };
+
+        // ============================================================================
+        // POLL DATA
+        // ============================================================================
+
+        const POLL_DATA = {
+            US: {
+                national: { R: 42, D: 45 },
+                regions: {
+                    'Alabama': { leader: 'R', pct: 62.1 },
+                    'Alaska': { leader: 'R', pct: 49.8 },
+                    'Arizona': { leader: 'D', pct: 48.2 },
+                    'Arkansas': { leader: 'R', pct: 60.5 },
+                    'California': { leader: 'D', pct: 61.3 },
+                    'Colorado': { leader: 'D', pct: 55.8 },
+                    'Connecticut': { leader: 'D', pct: 58.1 },
+                    'Delaware': { leader: 'D', pct: 57.3 },
+                    'Florida': { leader: 'R', pct: 53.8 },
+                    'Georgia': { leader: 'D', pct: 48.7 },
+                    'Hawaii': { leader: 'D', pct: 63.2 },
+                    'Idaho': { leader: 'R', pct: 59.5 },
+                    'Illinois': { leader: 'D', pct: 56.8 },
+                    'Indiana': { leader: 'R', pct: 54.2 },
+                    'Iowa': { leader: 'R', pct: 51.3 },
+                    'Kansas': { leader: 'R', pct: 52.8 },
+                    'Kentucky': { leader: 'R', pct: 57.1 },
+                    'Louisiana': { leader: 'R', pct: 58.6 },
+                    'Maine': { leader: 'D', pct: 54.2 },
+                    'Maryland': { leader: 'D', pct: 61.5 },
+                    'Massachusetts': { leader: 'D', pct: 63.8 },
+                    'Michigan': { leader: 'D', pct: 49.1 },
+                    'Minnesota': { leader: 'D', pct: 51.8 },
+                    'Mississippi': { leader: 'R', pct: 56.4 },
+                    'Missouri': { leader: 'R', pct: 54.9 },
+                    'Montana': { leader: 'R', pct: 53.1 },
+                    'Nebraska': { leader: 'R', pct: 55.2 },
+                    'Nevada': { leader: 'D', pct: 47.8 },
+                    'New Hampshire': { leader: 'D', pct: 52.8 },
+                    'New Jersey': { leader: 'D', pct: 55.3 },
+                    'New Mexico': { leader: 'D', pct: 53.5 },
+                    'New York': { leader: 'D', pct: 59.2 },
+                    'North Carolina': { leader: 'R', pct: 49.1 },
+                    'North Dakota': { leader: 'R', pct: 55.8 },
+                    'Ohio': { leader: 'R', pct: 51.2 },
+                    'Oklahoma': { leader: 'R', pct: 61.3 },
+                    'Oregon': { leader: 'D', pct: 55.1 },
+                    'Pennsylvania': { leader: 'D', pct: 48.5 },
+                    'Rhode Island': { leader: 'D', pct: 60.8 },
+                    'South Carolina': { leader: 'R', pct: 54.6 },
+                    'South Dakota': { leader: 'R', pct: 54.1 },
+                    'Tennessee': { leader: 'R', pct: 57.5 },
+                    'Texas': { leader: 'R', pct: 50.1 },
+                    'Utah': { leader: 'R', pct: 52.3 },
+                    'Vermont': { leader: 'D', pct: 66.1 },
+                    'Virginia': { leader: 'D', pct: 54.1 },
+                    'Washington': { leader: 'D', pct: 57.5 },
+                    'West Virginia': { leader: 'R', pct: 64.2 },
+                    'Wisconsin': { leader: 'D', pct: 48.3 },
+                    'Wyoming': { leader: 'R', pct: 62.8 }
+                },
+                partyColors: {
+                    'R': '#ef4444',
+                    'D': '#3b82f6'
+                },
+                partyNames: {
+                    'R': 'Republican',
+                    'D': 'Democratic'
+                }
+            },
+            Germany: {
+                national: { 'CDU/CSU': 25.5, 'AfD': 26.0, 'SPD': 15.0, 'Greens': 12.0 },
+                regions: {
+                    'Baden-Württemberg': { leader: 'CDU/CSU', pct: 28.3 },
+                    'Bayern': { leader: 'CDU/CSU', pct: 33.5 },
+                    'Berlin': { leader: 'Greens', pct: 22.1 },
+                    'Brandenburg': { leader: 'AfD', pct: 32.8 },
+                    'Bremen': { leader: 'SPD', pct: 26.4 },
+                    'Hamburg': { leader: 'SPD', pct: 25.1 },
+                    'Hessen': { leader: 'CDU/CSU', pct: 27.8 },
+                    'Mecklenburg-Vorpommern': { leader: 'AfD', pct: 31.5 },
+                    'Niedersachsen': { leader: 'CDU/CSU', pct: 29.2 },
+                    'Nordrhein-Westfalen': { leader: 'CDU/CSU', pct: 28.6 },
+                    'Rheinland-Pfalz': { leader: 'CDU/CSU', pct: 27.1 },
+                    'Saarland': { leader: 'CDU/CSU', pct: 26.8 },
+                    'Sachsen': { leader: 'AfD', pct: 35.2 },
+                    'Sachsen-Anhalt': { leader: 'AfD', pct: 33.1 },
+                    'Schleswig-Holstein': { leader: 'CDU/CSU', pct: 30.8 },
+                    'Thüringen': { leader: 'AfD', pct: 34.5 }
+                },
+                partyColors: {
+                    'CDU/CSU': '#2d2d2d',
+                    'SPD': '#EB001B',
+                    'Grüne': '#64BE42',
+                    'Greens': '#64BE42',
+                    'AfD': '#1e3a5f',
+                    'FDP': '#FFD600',
+                    'Die Linke': '#EC008C'
+                },
+                partyNames: {
+                    'CDU/CSU': 'CDU/CSU',
+                    'SPD': 'SPD',
+                    'Greens': 'Greens',
+                    'AfD': 'AfD'
+                }
+            },
+            France: {
+                national: { 'RN': 35, 'Left': 24, 'Ensemble': 14 },
+                regions: {
+                    'Île-de-France': { leader: 'Ensemble', pct: 24.5 },
+                    'Provence-Alpes-Côte d\'Azur': { leader: 'RN', pct: 41.2 },
+                    'Auvergne-Rhône-Alpes': { leader: 'RN', pct: 36.8 },
+                    'Nouvelle-Aquitaine': { leader: 'Left', pct: 31.5 },
+                    'Occitanie': { leader: 'RN', pct: 35.2 },
+                    'Hauts-de-France': { leader: 'RN', pct: 42.1 },
+                    'Pays de la Loire': { leader: 'RN', pct: 33.8 },
+                    'Bretagne': { leader: 'Left', pct: 29.3 },
+                    'Normandie': { leader: 'RN', pct: 37.5 },
+                    'Bourgogne-Franche-Comté': { leader: 'RN', pct: 35.9 },
+                    'Centre-Val de Loire': { leader: 'RN', pct: 34.1 },
+                    'Grand Est': { leader: 'RN', pct: 38.4 },
+                    'Corse': { leader: 'RN', pct: 30.2 }
+                },
+                partyColors: {
+                    'RN': '#1e3a5f',
+                    'Left': '#ef4444',
+                    'Ensemble': '#f97316'
+                },
+                partyNames: {
+                    'RN': 'RN',
+                    'Left': 'Left',
+                    'Ensemble': 'Ensemble'
+                }
+            },
+            Japan: {
+                national: { 'LDP': 29.2, 'CDP': 12.5, 'Ishin': 8.3 },
+                regions: {
+                    'Hokkaido': { leader: 'LDP', pct: 26.8 },
+                    'Aomori': { leader: 'LDP', pct: 31.2 },
+                    'Iwate': { leader: 'LDP', pct: 28.5 },
+                    'Miyagi': { leader: 'LDP', pct: 29.8 },
+                    'Akita': { leader: 'LDP', pct: 32.1 },
+                    'Yamagata': { leader: 'LDP', pct: 33.5 },
+                    'Fukushima': { leader: 'LDP', pct: 30.2 },
+                    'Ibaraki': { leader: 'LDP', pct: 31.8 },
+                    'Tochigi': { leader: 'LDP', pct: 32.5 },
+                    'Gunma': { leader: 'LDP', pct: 34.1 },
+                    'Saitama': { leader: 'LDP', pct: 27.3 },
+                    'Chiba': { leader: 'LDP', pct: 28.1 },
+                    'Tokyo': { leader: 'LDP', pct: 24.5 },
+                    'Kanagawa': { leader: 'LDP', pct: 26.2 },
+                    'Niigata': { leader: 'LDP', pct: 29.5 },
+                    'Toyama': { leader: 'LDP', pct: 35.8 },
+                    'Ishikawa': { leader: 'LDP', pct: 36.2 },
+                    'Fukui': { leader: 'LDP', pct: 37.1 },
+                    'Yamanashi': { leader: 'LDP', pct: 33.8 },
+                    'Nagano': { leader: 'LDP', pct: 30.5 },
+                    'Gifu': { leader: 'LDP', pct: 33.2 },
+                    'Shizuoka': { leader: 'LDP', pct: 30.8 },
+                    'Aichi': { leader: 'LDP', pct: 27.5 },
+                    'Mie': { leader: 'LDP', pct: 31.5 },
+                    'Shiga': { leader: 'LDP', pct: 29.8 },
+                    'Kyoto': { leader: 'LDP', pct: 25.3 },
+                    'Osaka': { leader: 'Ishin', pct: 28.5 },
+                    'Hyogo': { leader: 'LDP', pct: 27.8 },
+                    'Nara': { leader: 'LDP', pct: 31.2 },
+                    'Wakayama': { leader: 'LDP', pct: 34.5 },
+                    'Tottori': { leader: 'LDP', pct: 35.1 },
+                    'Shimane': { leader: 'LDP', pct: 37.8 },
+                    'Okayama': { leader: 'LDP', pct: 32.5 },
+                    'Hiroshima': { leader: 'LDP', pct: 30.1 },
+                    'Yamaguchi': { leader: 'LDP', pct: 38.2 },
+                    'Tokushima': { leader: 'LDP', pct: 34.8 },
+                    'Kagawa': { leader: 'LDP', pct: 33.5 },
+                    'Ehime': { leader: 'LDP', pct: 32.1 },
+                    'Kochi': { leader: 'LDP', pct: 33.8 },
+                    'Fukuoka': { leader: 'LDP', pct: 28.5 },
+                    'Saga': { leader: 'LDP', pct: 34.2 },
+                    'Nagasaki': { leader: 'LDP', pct: 33.1 },
+                    'Kumamoto': { leader: 'LDP', pct: 34.5 },
+                    'Oita': { leader: 'LDP', pct: 32.8 },
+                    'Miyazaki': { leader: 'LDP', pct: 35.2 },
+                    'Kagoshima': { leader: 'LDP', pct: 34.8 },
+                    'Okinawa': { leader: 'LDP', pct: 22.1 }
+                },
+                partyColors: {
+                    'LDP': '#22c55e',
+                    'CDP': '#3b82f6',
+                    'Ishin': '#eab308'
+                },
+                partyNames: {
+                    'LDP': 'LDP',
+                    'CDP': 'CDP',
+                    'Ishin': 'Ishin'
+                }
+            },
+            Italy: {
+                national: { 'FdI': 29.3, 'PD': 21.9, 'M5S': 12.2, 'FI': 9.5, 'Lega': 8.1 },
+                regions: {
+                    'Piedmont': { leader: 'FdI', pct: 28.5 },
+                    'Aosta Valley': { leader: 'FdI', pct: 25.1 },
+                    'Lombardy': { leader: 'FdI', pct: 27.8 },
+                    'Trentino-Alto Adige': { leader: 'FdI', pct: 22.3 },
+                    'Veneto': { leader: 'FdI', pct: 30.2 },
+                    'Friuli-Venezia Giulia': { leader: 'FdI', pct: 29.5 },
+                    'Liguria': { leader: 'FdI', pct: 27.1 },
+                    'Emilia-Romagna': { leader: 'PD', pct: 32.5 },
+                    'Tuscany': { leader: 'PD', pct: 34.8 },
+                    'Umbria': { leader: 'FdI', pct: 30.1 },
+                    'Marche': { leader: 'FdI', pct: 28.9 },
+                    'Lazio': { leader: 'FdI', pct: 31.2 },
+                    'Abruzzo': { leader: 'FdI', pct: 32.5 },
+                    'Molise': { leader: 'FdI', pct: 33.1 },
+                    'Campania': { leader: 'M5S', pct: 24.8 },
+                    'Puglia': { leader: 'FdI', pct: 29.5 },
+                    'Basilicata': { leader: 'FdI', pct: 31.8 },
+                    'Calabria': { leader: 'FdI', pct: 32.2 },
+                    'Sicily': { leader: 'FdI', pct: 28.5 },
+                    'Sardinia': { leader: 'FdI', pct: 26.8 }
+                },
+                partyColors: {
+                    'FdI': '#3b82f6',
+                    'PD': '#ef4444',
+                    'M5S': '#eab308',
+                    'FI': '#22c55e',
+                    'Lega': '#1e3a5f'
+                },
+                partyNames: {
+                    'FdI': 'FdI',
+                    'PD': 'PD',
+                    'M5S': 'M5S',
+                    'FI': 'FI',
+                    'Lega': 'Lega'
+                }
+            },
+            Spain: {
+                national: { 'PP': 30.3, 'PSOE': 28.4, 'Vox': 17.9, 'Sumar': 6.5 },
+                regions: {
+                    'Madrid': { leader: 'PP', pct: 38.5 },
+                    'Catalonia': { leader: 'PSOE', pct: 26.8 },
+                    'Andalucía': { leader: 'PP', pct: 35.2 },
+                    'Valencia': { leader: 'PP', pct: 32.1 },
+                    'Galicia': { leader: 'PP', pct: 41.5 },
+                    'Basque Country': { leader: 'PSOE', pct: 22.3 },
+                    'Castilla y León': { leader: 'PP', pct: 36.8 },
+                    'Castilla-La Mancha': { leader: 'PSOE', pct: 33.5 },
+                    'Canary Islands': { leader: 'PP', pct: 28.1 },
+                    'Aragón': { leader: 'PP', pct: 33.2 },
+                    'Murcia': { leader: 'PP', pct: 35.8 },
+                    'Balearic Islands': { leader: 'PP', pct: 31.5 },
+                    'Extremadura': { leader: 'PSOE', pct: 34.2 },
+                    'Asturias': { leader: 'PSOE', pct: 30.8 },
+                    'Navarra': { leader: 'PSOE', pct: 25.1 },
+                    'La Rioja': { leader: 'PP', pct: 34.5 },
+                    'Cantabria': { leader: 'PP', pct: 33.8 }
+                },
+                partyColors: {
+                    'PP': '#3b82f6',
+                    'PSOE': '#ef4444',
+                    'Vox': '#1e3a5f',
+                    'Sumar': '#22c55e'
+                },
+                partyNames: {
+                    'PP': 'PP',
+                    'PSOE': 'PSOE',
+                    'Vox': 'Vox',
+                    'Sumar': 'Sumar'
+                }
+            },
+            Taiwan: {
+                national: { 'DPP': 35.2, 'KMT': 30.8, 'TPP': 15.5 },
+                regions: {
+                    'Taipei': { leader: 'KMT', pct: 38.5 },
+                    'New Taipei': { leader: 'KMT', pct: 36.2 },
+                    'Taoyuan': { leader: 'KMT', pct: 34.8 },
+                    'Taichung': { leader: 'KMT', pct: 35.1 },
+                    'Tainan': { leader: 'DPP', pct: 45.2 },
+                    'Kaohsiung': { leader: 'DPP', pct: 42.8 },
+                    'Hsinchu': { leader: 'KMT', pct: 33.5 },
+                    'Hsinchu City': { leader: 'TPP', pct: 31.2 },
+                    'Miaoli': { leader: 'KMT', pct: 38.1 },
+                    'Nantou': { leader: 'KMT', pct: 36.5 },
+                    'Changhua': { leader: 'KMT', pct: 35.8 },
+                    'Yunlin': { leader: 'DPP', pct: 38.2 },
+                    'Chiayi': { leader: 'DPP', pct: 39.5 },
+                    'Chiayi City': { leader: 'DPP', pct: 40.1 },
+                    'Keelung': { leader: 'KMT', pct: 34.2 },
+                    'Yilan': { leader: 'DPP', pct: 41.5 },
+                    'Hualien': { leader: 'KMT', pct: 42.8 },
+                    'Taitung': { leader: 'KMT', pct: 43.5 },
+                    'Penghu': { leader: 'KMT', pct: 40.2 },
+                    'Kinmen': { leader: 'KMT', pct: 55.8 },
+                    'Pingtung': { leader: 'DPP', pct: 43.1 },
+                    'Lienchiang': { leader: 'KMT', pct: 52.3 }
+                },
+                partyColors: {
+                    'DPP': '#22c55e',
+                    'KMT': '#3b82f6',
+                    'TPP': '#f97316'
+                },
+                partyNames: {
+                    'DPP': 'DPP',
+                    'KMT': 'KMT',
+                    'TPP': 'TPP'
+                }
+            },
+            UK: {
+                national: { 'Reform UK': 28, 'Labour': 21, 'Conservative': 17, 'Greens': 17 },
+                regions: {
+                    'England': { leader: 'Reform UK', pct: 30.5 },
+                    'Scotland': { leader: 'Labour', pct: 25.8 },
+                    'Wales': { leader: 'Reform UK', pct: 27.2 },
+                    'Northern Ireland': { leader: 'DUP', pct: 24.5 }
+                },
+                partyColors: {
+                    'Reform UK': '#22c55e',
+                    'Conservative': '#3b82f6',
+                    'Labour': '#ef4444',
+                    'SNP': '#eab308',
+                    'DUP': '#1e3a5f',
+                    'Greens': '#64BE42'
+                },
+                partyNames: {
+                    'Reform UK': 'Reform UK',
+                    'Conservative': 'Conservative',
+                    'Labour': 'Labour',
+                    'SNP': 'SNP',
+                    'DUP': 'DUP',
+                    'Greens': 'Greens'
+                }
+            }
+        };
+
+        // ============================================================================
+        // MAP & UI STATE
+        // ============================================================================
+
+        let map;
+        let currentCountry = null;
+        let geojsonCache = {};
+        let regionLayer = null;
+        let countryMarkers = {};
+        let trendLayer = null;
+        let currentView = 'elections';
+
+        // ============================================================================
+        // INITIALIZATION
+        // ============================================================================
+
+        function initMap() {
+            map = L.map('map', {
+                center: [20, 0],
+                zoom: 2,
+                preferCanvas: true,
+                zoomControl: true
+            });
+
+            const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap contributors © CARTO',
+                maxZoom: 19,
+                opacity: 0.95,
+                filter: 'saturate(0.6) brightness(0.95) contrast(1.05)',
+            }).addTo(map);
+
+            // Add country markers with flag icons
+            Object.entries(COUNTRIES_CONFIG).forEach(([code, config]) => {
+                const flagIcon = L.divIcon({
+                    className: '',
+                    html: `<div style="width:36px;height:36px;border-radius:50%;background:#1e293b;border:2px solid #3b82f6;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.4);transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">${config.flag}</div>`,
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                });
+                const marker = L.marker(config.center, { icon: flagIcon }).addTo(map);
+
+                marker.bindPopup(`<div class="tooltip-content"><strong>${LANGUAGE[currentLang].countries[code].name}</strong></div>`);
+                marker.on('click', () => selectCountry(code));
+
+                countryMarkers[code] = marker;
+            });
+        }
+
+        function initUI() {
+            renderCountryList();
+            setupLanguageToggle();
+            setupDetailPanel();
+        }
+
+        function renderCountryList() {
+            const list = document.getElementById('country-list');
+            list.innerHTML = '';
+
+            Object.entries(COUNTRIES_CONFIG).forEach(([code, config]) => {
+                const countryData = LANGUAGE[currentLang].countries[code];
+                const item = document.createElement('li');
+                item.className = 'country-item';
+                item.setAttribute('data-country-code', code);
+                item.innerHTML = `
+                    <div class="country-flag">${config.flag}</div>
+                    <div class="country-info">
+                        <span class="country-name">${countryData.name}</span>
+                        <span class="country-date">${countryData.election}</span>
+                    </div>
+                `;
+                item.addEventListener('click', () => selectCountry(code));
+                list.appendChild(item);
+            });
+        }
+
+        function setupLanguageToggle() {
+            document.getElementById('lang-en').addEventListener('click', () => switchLanguage('en'));
+            document.getElementById('lang-zh').addEventListener('click', () => switchLanguage('zh'));
+        }
+
+        function switchLanguage(lang) {
+            currentLang = lang;
+            const translations = LANGUAGE[lang];
+
+            // Update header
+            document.getElementById('header-text').textContent = translations.headerText;
+            document.getElementById('countries-title').textContent = translations.countriesTitle;
+            document.getElementById('back-btn').textContent = translations.backButtonText;
+
+            // Update lang buttons
+            document.querySelectorAll('.lang-toggle').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`lang-${lang}`).classList.add('active');
+
+            // Re-render UI
+            renderCountryList();
+            if (currentCountry) {
+                updateDetailPanel(currentCountry);
+            }
+        }
+
+        function selectCountry(code) {
+            currentCountry = code;
+
+            // Update UI state
+            document.querySelectorAll('.country-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            const activeItem = document.querySelector(`[data-country-code="${code}"]`);
+            if (activeItem) {
+                activeItem.classList.add('active');
+            }
+
+            const config = COUNTRIES_CONFIG[code];
+            map.fitBounds([config.bounds[0], config.bounds[1]], { padding: [50, 50] });
+
+            // Update panels
+            const dp = document.getElementById('detail-panel');
+            dp.classList.add('visible');
+            dp.classList.remove('collapsed');
+            document.getElementById('detail-toggle').style.display = 'flex';
+            document.getElementById('legend').style.display = 'block';
+            document.getElementById('view-toggle').style.display = 'flex';
+
+            // Reset to elections view
+            currentView = 'elections';
+            document.querySelectorAll('.view-toggle button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById('view-elections').classList.add('active');
+
+            // Update button labels based on language
+            document.getElementById('view-elections').textContent = LANGUAGE[currentLang].electionResultsText;
+            document.getElementById('view-polls').textContent = LANGUAGE[currentLang].latestPollsText;
+
+            updateDetailPanel(code);
+            updateLegend(code);
+            loadCountryRegions(code);
+            setTimeout(() => map.invalidateSize(), 350);
+        }
+
+        function loadCountryRegions(countryCode) {
+            const config = COUNTRIES_CONFIG[countryCode];
+            const data = ELECTION_DATA[countryCode];
+
+            if (!config.geojsonUrl && !config.regions) {
+                return;
+            }
+
+            if (config.geojsonUrl && !geojsonCache[countryCode]) {
+                fetch(config.geojsonUrl)
+                    .then(res => res.json())
+                    .then(geojson => {
+                        geojsonCache[countryCode] = geojson;
+                        renderRegionsLayer(countryCode);
+                    })
+                    .catch(err => {
+                        console.error(`Failed to load GeoJSON for ${countryCode}:`, err);
+                    });
+            } else if (config.geojsonUrl && geojsonCache[countryCode]) {
+                renderRegionsLayer(countryCode);
+            } else if (config.regions) {
+                renderUKRegions(countryCode);
+            }
+        }
+
+        function renderRegionsLayer(countryCode) {
+            const config = COUNTRIES_CONFIG[countryCode];
+            const electionData = ELECTION_DATA[countryCode];
+            const geojson = geojsonCache[countryCode];
+
+            if (regionLayer) {
+                map.removeLayer(regionLayer);
+            }
+
+            if (trendLayer) {
+                map.removeLayer(trendLayer);
+                trendLayer = null;
+            }
+
+            regionLayer = L.geoJSON(geojson, {
+                style: feature => {
+                    const regionName = getRegionName(feature, countryCode);
+                    const color = getRegionColor(regionName, countryCode);
+                    const opacity = currentView === 'polls' ? 0.5 : 0.7;
+
+                    return {
+                        fillColor: color,
+                        weight: 1,
+                        opacity: 1,
+                        color: '#334155',
+                        fillOpacity: opacity
+                    };
+                },
+                onEachFeature: (feature, layer) => {
+                    const regionName = getRegionName(feature, countryCode);
+                    const electionRegionData = electionData.regions[regionName];
+                    const pollRegionData = POLL_DATA[countryCode].regions[regionName];
+                    const regionData = currentView === 'elections' ? electionRegionData : pollRegionData;
+
+                    layer.on('mouseover', () => {
+                        const opacity = currentView === 'polls' ? 0.65 : 0.9;
+                        layer.setStyle({ fillOpacity: opacity, weight: 2 });
+                    });
+
+                    layer.on('mouseout', () => {
+                        const opacity = currentView === 'polls' ? 0.5 : 0.7;
+                        layer.setStyle({ fillOpacity: opacity, weight: 1 });
+                    });
+
+                    if (regionData) {
+                        const dataKey = currentView === 'elections' ? 'winner' : 'leader';
+                        const partyName = currentView === 'elections'
+                            ? electionData.partyNames[regionData[dataKey]]
+                            : (POLL_DATA[countryCode].partyNames ? POLL_DATA[countryCode].partyNames[regionData[dataKey]] : regionData[dataKey]);
+
+                        layer.bindPopup(`
+                            <div class="tooltip-content">
+                                <div class="tooltip-region">${regionName}</div>
+                                <div class="tooltip-stats">
+                                    ${LANGUAGE[currentLang].winnerText}: ${partyName}<br>
+                                    ${LANGUAGE[currentLang].votePctText}: ${regionData.pct}%
+                                    ${regionData.turnout ? `<br>${LANGUAGE[currentLang].turnoutText}: ${regionData.turnout}%` : ''}
+                                </div>
+                            </div>
+                        `);
+                    }
+
+                    layer.on('click', () => {
+                        if (regionData) {
+                            showRegionDetail(regionName, regionData, currentView === 'elections' ? electionData : POLL_DATA[countryCode]);
+                        }
+                    });
+                }
+            }).addTo(map);
+
+            // Add trend arrows showing poll momentum vs last election
+            addTrendArrows(countryCode);
+        }
+
+        function addTrendArrows(countryCode) {
+            const geojson = geojsonCache[countryCode];
+            const electionData = ELECTION_DATA[countryCode];
+            const pollData = POLL_DATA[countryCode];
+
+            if (!geojson || !geojson.features) return;
+
+            const trendMarkers = L.featureGroup();
+
+            geojson.features.forEach(feature => {
+                const regionName = getRegionName(feature, countryCode);
+                const electionRegionData = electionData.regions[regionName];
+                const pollRegionData = pollData.regions[regionName];
+
+                if (!electionRegionData || !pollRegionData) return;
+
+                const electionWinner = electionRegionData.winner;
+                const pollLeader = pollRegionData.leader;
+                const electionPct = electionRegionData.pct;
+                const pollPct = pollRegionData.pct;
+                const pctDiff = pollPct - electionPct;
+
+                let arrow = '';
+                let bgColor = '';
+                let tooltip = '';
+
+                if (electionWinner !== pollLeader) {
+                    // Party flipped!
+                    arrow = '⟳';
+                    bgColor = 'rgba(234,179,8,0.95)';
+                    tooltip = `${regionName}: ${electionWinner} → ${pollLeader}`;
+                } else if (pctDiff > 3) {
+                    arrow = '▲';
+                    bgColor = 'rgba(34,197,94,0.9)';
+                    tooltip = `${regionName}: ${pollLeader} +${pctDiff.toFixed(1)}%`;
+                } else if (pctDiff < -3) {
+                    arrow = '▼';
+                    bgColor = 'rgba(239,68,68,0.9)';
+                    tooltip = `${regionName}: ${pollLeader} ${pctDiff.toFixed(1)}%`;
+                } else {
+                    arrow = '―';
+                    bgColor = 'rgba(71,85,105,0.8)';
+                    tooltip = `${regionName}: ${pollLeader} ${pctDiff >= 0 ? '+' : ''}${pctDiff.toFixed(1)}%`;
+                }
+
+                // Get center point of the feature
+                let lat, lon;
+                if (feature.geometry.type === 'Polygon') {
+                    const coords = feature.geometry.coordinates[0];
+                    const lats = coords.map(c => c[1]);
+                    const lons = coords.map(c => c[0]);
+                    lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+                    lon = (Math.min(...lons) + Math.max(...lons)) / 2;
+                } else if (feature.geometry.type === 'MultiPolygon') {
+                    const coords = feature.geometry.coordinates[0][0];
+                    const lats = coords.map(c => c[1]);
+                    const lons = coords.map(c => c[0]);
+                    lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+                    lon = (Math.min(...lons) + Math.max(...lons)) / 2;
+                } else {
+                    return;
+                }
+
+                const icon = L.divIcon({
+                    html: `<div style="font-size: 13px; font-weight: bold; color: #fff; background:${bgColor}; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; box-shadow: 0 1px 4px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.3); cursor:default;" title="${tooltip}">${arrow}</div>`,
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12],
+                    className: 'trend-arrow-icon'
+                });
+
+                L.marker([lat, lon], { icon, interactive: false }).addTo(trendMarkers);
+            });
+
+            trendLayer = trendMarkers.addTo(map);
+        }
+
+        function renderUKRegions(countryCode) {
+            const electionData = ELECTION_DATA[countryCode];
+            const pollData = POLL_DATA[countryCode];
+
+            if (regionLayer) {
+                map.removeLayer(regionLayer);
+            }
+
+            if (trendLayer) {
+                map.removeLayer(trendLayer);
+                trendLayer = null;
+            }
+
+            // Simplified UK regions as simple polygon markers
+            const regions = {
+                'England': { center: [52.3, -1.5], bounds: [[50, -6], [55, 2]] },
+                'Scotland': { center: [56.5, -4.0], bounds: [[54.6, -6.5], [58.5, -2]] },
+                'Wales': { center: [52.5, -3.5], bounds: [[51.4, -5.5], [53.4, -2.5]] },
+                'Northern Ireland': { center: [54.5, -6.2], bounds: [[54, -8], [55, -5.5]] }
+            };
+
+            const featureGroup = L.featureGroup();
+
+            Object.entries(regions).forEach(([regionName, coords]) => {
+                const data = currentView === 'elections' ? electionData : pollData;
+                const regionData = data.regions[regionName];
+                const partyKey = currentView === 'elections' ? 'winner' : 'leader';
+                const color = regionData ? data.partyColors[regionData[partyKey]] : '#475569';
+                const opacity = currentView === 'polls' ? 0.5 : 0.7;
+
+                const rect = L.rectangle(coords.bounds, {
+                    color: '#334155',
+                    weight: 1,
+                    fillColor: color,
+                    fillOpacity: opacity
+                });
+
+                rect.on('mouseover', () => {
+                    const hoverOpacity = currentView === 'polls' ? 0.65 : 0.9;
+                    rect.setStyle({ fillOpacity: hoverOpacity, weight: 2 });
+                });
+
+                rect.on('mouseout', () => {
+                    rect.setStyle({ fillOpacity: opacity, weight: 1 });
+                });
+
+                if (regionData) {
+                    const partyKey = currentView === 'elections' ? 'winner' : 'leader';
+                    const partyName = data.partyNames && data.partyNames[regionData[partyKey]]
+                        ? data.partyNames[regionData[partyKey]]
+                        : regionData[partyKey];
+
+                    rect.bindPopup(`
+                        <div class="tooltip-content">
+                            <div class="tooltip-region">${regionName}</div>
+                            <div class="tooltip-stats">
+                                ${LANGUAGE[currentLang].winnerText}: ${partyName}<br>
+                                ${LANGUAGE[currentLang].votePctText}: ${regionData.pct}%
+                            </div>
+                        </div>
+                    `);
+                }
+
+                rect.on('click', () => {
+                    showRegionDetail(regionName, regionData, data);
+                });
+
+                featureGroup.addLayer(rect);
+            });
+
+            regionLayer = featureGroup.addTo(map);
+        }
+
+        const TW_NAME_MAP = {
+            '臺北市':'Taipei','新北市':'New Taipei','桃園市':'Taoyuan','桃園縣':'Taoyuan',
+            '臺中市':'Taichung','臺南市':'Tainan','高雄市':'Kaohsiung',
+            '基隆市':'Keelung','新竹市':'Hsinchu City','新竹縣':'Hsinchu',
+            '苗栗縣':'Miaoli','南投縣':'Nantou','彰化縣':'Changhua',
+            '雲林縣':'Yunlin','嘉義市':'Chiayi City','嘉義縣':'Chiayi',
+            '屏東縣':'Pingtung','宜蘭縣':'Yilan','花蓮縣':'Hualien',
+            '臺東縣':'Taitung','澎湖縣':'Penghu','金門縣':'Kinmen',
+            '連江縣':'Lienchiang','台北市':'Taipei','台中市':'Taichung',
+            '台南市':'Tainan','台東縣':'Taitung'
+        };
+
+        const ES_NAME_MAP = {
+            'Cataluña':'Catalonia','Catalunya':'Catalonia',
+            'País Vasco':'Basque Country','Euskadi':'Basque Country',
+            'Comunidad Valenciana':'Valencia','Comunitat Valenciana':'Valencia',
+            'Comunidad de Madrid':'Madrid','Islas Baleares':'Balearic Islands','Illes Balears':'Balearic Islands',
+            'Islas Canarias':'Canary Islands','Canarias':'Canary Islands',
+            'Castilla y León':'Castilla y León','Castilla-La Mancha':'Castilla-La Mancha',
+            'Región de Murcia':'Murcia','Principado de Asturias':'Asturias',
+            'Comunidad Foral de Navarra':'Navarra','La Rioja':'La Rioja',
+            'Aragón':'Aragón','Extremadura':'Extremadura','Galicia':'Galicia',
+            'Cantabria':'Cantabria','Andalucía':'Andalucía',
+            'Ceuta':'Ceuta','Melilla':'Melilla'
+        };
+
+        const IT_NAME_MAP = {
+            'Piemonte':'Piedmont','Valle d\'Aosta':'Aosta Valley','Valle d\'Aosta/Vallée d\'Aoste':'Aosta Valley',
+            'Lombardia':'Lombardy','Trentino-Alto Adige/Südtirol':'Trentino-Alto Adige',
+            'Trentino-Alto Adige':'Trentino-Alto Adige',
+            'Veneto':'Veneto','Friuli Venezia Giulia':'Friuli-Venezia Giulia',
+            'Friuli-Venezia Giulia':'Friuli-Venezia Giulia',
+            'Liguria':'Liguria','Emilia-Romagna':'Emilia-Romagna',
+            'Toscana':'Tuscany','Umbria':'Umbria','Marche':'Marche',
+            'Lazio':'Lazio','Abruzzo':'Abruzzo','Molise':'Molise',
+            'Campania':'Campania','Puglia':'Puglia','Basilicata':'Basilicata',
+            'Calabria':'Calabria','Sicilia':'Sicily','Sardegna':'Sardinia'
+        };
+
+        const JP_NAME_MAP = {
+            '北海道':'Hokkaido','青森県':'Aomori','岩手県':'Iwate','宮城県':'Miyagi',
+            '秋田県':'Akita','山形県':'Yamagata','福島県':'Fukushima',
+            '茨城県':'Ibaraki','栃木県':'Tochigi','群馬県':'Gunma','埼玉県':'Saitama',
+            '千葉県':'Chiba','東京都':'Tokyo','神奈川県':'Kanagawa',
+            '新潟県':'Niigata','富山県':'Toyama','石川県':'Ishikawa','福井県':'Fukui',
+            '山梨県':'Yamanashi','長野県':'Nagano','岐阜県':'Gifu','静岡県':'Shizuoka',
+            '愛知県':'Aichi','三重県':'Mie','滋賀県':'Shiga','京都府':'Kyoto',
+            '大阪府':'Osaka','兵庫県':'Hyogo','奈良県':'Nara','和歌山県':'Wakayama',
+            '鳥取県':'Tottori','島根県':'Shimane','岡山県':'Okayama','広島県':'Hiroshima',
+            '山口県':'Yamaguchi','徳島県':'Tokushima','香川県':'Kagawa','愛媛県':'Ehime',
+            '高知県':'Kochi','福岡県':'Fukuoka','佐賀県':'Saga','長崎県':'Nagasaki',
+            '熊本県':'Kumamoto','大分県':'Oita','宮崎県':'Miyazaki','鹿児島県':'Kagoshima',
+            '沖縄県':'Okinawa'
+        };
+
+        function getRegionName(feature, countryCode) {
+            const config = COUNTRIES_CONFIG[countryCode];
+            const props = feature.properties;
+            let rawName = '';
+
+            if (config.nameProperty === 'properties.name') rawName = props.name;
+            else if (config.nameProperty === 'properties.nom') rawName = props.nom;
+            else if (config.nameProperty === 'properties.nam_ja') rawName = props.nam_ja;
+            else if (config.nameProperty === 'properties.COUNTYNAME') rawName = props.COUNTYNAME;
+            else if (config.nameProperty === 'properties.reg_name') rawName = props.reg_name;
+            else if (config.nameProperty === 'properties.NAME') rawName = props.NAME;
+            else rawName = props.name || props.NAME || props.nom || props.COUNTYNAME || props.reg_name || props.nam_ja || '';
+
+            // Translate local names to English for data matching
+            if (countryCode === 'Taiwan' && TW_NAME_MAP[rawName]) return TW_NAME_MAP[rawName];
+            if (countryCode === 'Italy' && IT_NAME_MAP[rawName]) return IT_NAME_MAP[rawName];
+            if (countryCode === 'Spain' && ES_NAME_MAP[rawName]) return ES_NAME_MAP[rawName];
+
+            return rawName;
+        }
+
+        function updateDetailPanel(countryCode) {
+            const config = COUNTRIES_CONFIG[countryCode];
+            const countryData = LANGUAGE[currentLang].countries[countryCode];
+            const electionData = ELECTION_DATA[countryCode];
+
+            const detailContent = document.getElementById('detail-content');
+
+            let html = `
+                <h2>${config.flag} ${countryData.name}</h2>
+                <div class="detail-section">
+                    <h3>${LANGUAGE[currentLang].electionInfoTitle}</h3>
+                    <div class="result-item">
+                        <div class="result-stats">
+                            <strong>${countryData.election}</strong><br>
+                            ${countryData.date}<br>
+                            <em>${LANGUAGE[currentLang].electionSystems[countryCode]}</em>
+                        </div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <h3>${LANGUAGE[currentLang].topWinnersTitle}</h3>
+                    ${Object.entries(electionData.regions).slice(0, 5).map(([region, data]) => `
+                        <div class="result-item">
+                            <div class="result-party">
+                                <span class="color-dot" style="background-color: ${electionData.partyColors[data.winner]}"></span>
+                                ${region}
+                            </div>
+                            <div class="result-stats">
+                                ${electionData.partyNames[data.winner]}: ${data.pct}%
+                                ${data.turnout ? `| ${LANGUAGE[currentLang].turnoutText}: ${data.turnout}%` : ''}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            detailContent.innerHTML = html;
+        }
+
+        function updateLegend(countryCode) {
+            const data = currentView === 'elections' ? ELECTION_DATA[countryCode] : POLL_DATA[countryCode];
+            const legend = document.getElementById('legend');
+
+            let html = `<div><strong>${LANGUAGE[currentLang][currentView === 'elections' ? 'electionResultsText' : 'latestPollsText']}</strong></div><div>`;
+            Object.entries(data.partyColors).forEach(([party, color]) => {
+                const partyName = data.partyNames && data.partyNames[party] ? data.partyNames[party] : party;
+                html += `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: ${color}"></div>
+                        <span>${partyName}</span>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            legend.innerHTML = html;
+        }
+
+        function showRegionDetail(regionName, regionData, data) {
+            const detailContent = document.getElementById('detail-content');
+
+            const partyKey = currentView === 'elections' ? 'winner' : 'leader';
+            const partyName = data.partyNames && data.partyNames[regionData[partyKey]]
+                ? data.partyNames[regionData[partyKey]]
+                : regionData[partyKey];
+
+            const html = `
+                <div class="detail-section">
+                    <h3>${regionName}</h3>
+                    <div class="result-item">
+                        <div class="result-party">
+                            <span class="color-dot" style="background-color: ${data.partyColors[regionData[partyKey]]}"></span>
+                            ${partyName}
+                        </div>
+                        <div class="result-stats">
+                            ${LANGUAGE[currentLang].votePctText}: ${regionData.pct}%<br>
+                            ${regionData.turnout ? `${LANGUAGE[currentLang].turnoutText}: ${regionData.turnout}%` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            detailContent.innerHTML = html;
+        }
+
+        function setupDetailPanel() {
+            document.getElementById('back-btn').addEventListener('click', backToGlobal);
+
+            // Setup view toggle buttons
+            document.getElementById('view-elections').addEventListener('click', () => switchView('elections'));
+            document.getElementById('view-polls').addEventListener('click', () => switchView('polls'));
+        }
+
+        function switchView(view) {
+            currentView = view;
+            document.querySelectorAll('.view-toggle button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-view="${view}"]`).classList.add('active');
+
+            // Re-render the regions with new colors
+            if (currentCountry) {
+                renderRegionsLayer(currentCountry);
+                updateLegend(currentCountry);
+            }
+        }
+
+        function getRegionColor(regionName, countryCode) {
+            const config = COUNTRIES_CONFIG[countryCode];
+            const data = currentView === 'elections' ? ELECTION_DATA[countryCode] : POLL_DATA[countryCode];
+            const regionData = data.regions[regionName];
+
+            if (!regionData) return '#475569';
+
+            const partyKey = currentView === 'elections' ? regionData.winner : regionData.leader;
+            const color = data.partyColors[partyKey];
+
+            return color || '#475569';
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            const btn = document.getElementById('sidebar-toggle');
+            sb.classList.toggle('collapsed');
+            btn.textContent = sb.classList.contains('collapsed') ? '▶' : '◀';
+            setTimeout(() => map.invalidateSize(), 350);
+        }
+
+        function toggleDetail() {
+            const dp = document.getElementById('detail-panel');
+            const btn = document.getElementById('detail-toggle');
+            dp.classList.toggle('collapsed');
+            btn.textContent = dp.classList.contains('collapsed') ? '◀' : '▶';
+            setTimeout(() => map.invalidateSize(), 350);
+        }
+
+        function backToGlobal() {
+            currentCountry = null;
+
+            document.getElementById('detail-panel').classList.remove('visible');
+            document.getElementById('detail-panel').classList.remove('collapsed');
+            document.getElementById('detail-toggle').style.display = 'none';
+            document.getElementById('legend').style.display = 'none';
+            document.getElementById('view-toggle').style.display = 'none';
+
+            if (regionLayer) {
+                map.removeLayer(regionLayer);
+                regionLayer = null;
+            }
+
+            if (trendLayer) {
+                map.removeLayer(trendLayer);
+                trendLayer = null;
+            }
+
+            setTimeout(() => {
+                map.invalidateSize();
+                map.fitBounds([[-85, -180], [85, 180]], { padding: [50, 50] });
+            }, 350);
+
+            document.querySelectorAll('.country-item').forEach(item => {
+                item.classList.remove('active');
+            });
+        }
+
+        // ============================================================================
+        // STARTUP
+        // ============================================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            initUI();
+
+            // Handle browser back button
+            window.addEventListener('popstate', () => {
+                if (currentCountry) {
+                    backToGlobal();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
